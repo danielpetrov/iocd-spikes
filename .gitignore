@@ -1,0 +1,14 @@
+node_modules/
+
+# The io.CD build under test, the iocd CLI's state, the licence key and this machine's io.CD path.
+# Never commit a licence key.
+/iocd/
+/iocd.local.json
+*.license.key
+license.key
+
+# Per-run scratch and measurements. Results carry this machine's paths and specs: share them deliberately, not by
+# committing them.
+spikes/*/.bench/
+spikes/*/results/
+*.cpuprofile
