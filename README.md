@@ -82,7 +82,13 @@ io.CD build it measured. To compare another build:
 npm run price-ticker:bench -- --iocd <other io.CD> --label other --compare spikes/price-ticker/results/baseline.json
 ```
 
-Options, metrics and the CSV export are in [the spike's README](spikes/price-ticker/README.md). The ones you will use
+To see the results as charts in the browser:
+
+```powershell
+npm run price-ticker:chart -- baseline other
+```
+
+Options, metrics, the charts and the CSV export are in [the spike's README](spikes/price-ticker/README.md). The ones you will use
 most: `--runs 1`, `--count 120`, `--title-interval 1000`, `--duration 60`, `--profile`, `--keep-open`.
 
 Before measuring: close every other io.CD (single-instance lock), run on mains, and keep the machine quiet. The bench

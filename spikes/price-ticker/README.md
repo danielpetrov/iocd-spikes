@@ -39,6 +39,18 @@ and pass the same `--count` / `--group` to the bench.
 
 ## Visualize
 
+```sh
+npm run price-ticker:chart                         # every results/*.json, oldest first
+npm run price-ticker:chart -- ws messagePort       # these labels in this order; the first is the baseline
+npm run price-ticker:chart -- D:\from-laptop\ws.json messagePort   # a results file copied from elsewhere
+```
+
+writes `results/chart.html` and opens it: what each label measured (io.CD build, gateway transport, scenario,
+machine), a warning when the labels were not measured the same way (scenario, machine, power mode, single runs, noisy
+runs), the headline numbers with the change against the first label, and charts of CPU and memory by process type,
+gateway memory through the recording, latency and title events. The page is a single file with no dependencies, so it
+opens offline and can be sent as is. `--out <file>` writes it elsewhere, `--no-open` skips the browser. Up to 8 labels.
+
 `npm run price-ticker:viz` turns every `results/<label>.json` into tidy CSVs in `results/viz/` (CPU and memory by
 process group, gateway memory over the window, app-side latency, and a copy of `results/history.csv`), ready for any
 charting tool.
