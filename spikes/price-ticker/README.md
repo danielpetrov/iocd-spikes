@@ -24,6 +24,18 @@ npm run price-ticker:bench -- --label fix-x --compare spikes/price-ticker/result
 
 `--iocd <path>` and `--license <file>` switch the io.CD and key for one run.
 
+To compare results that already exist, without measuring again:
+
+```sh
+npm run price-ticker:compare -- ws messagePort     # messagePort against ws, the same table as --compare
+npm run price-ticker:compare -- base a b           # a against base, then b against base
+npm run price-ticker:compare                       # the two newest results
+```
+
+A name is `results/<name>.json`; anything ending in `.json` is a path, so a result copied from another machine works.
+Before the table it lists what makes the two not comparable: a different scenario, machine or power mode, a single
+run, or runs that started on a busy machine.
+
 Close any running io.CD first (single-instance lock). The bench runs an **isolated profile**: the build's own
 `config/system.json` plus an override whose only app store holds `config/apps/spike-price-ticker.json` (file URLs made
 absolute, the scenario in the launcher's `details.context`) and whose user data lives in `spikes/price-ticker/.bench/`,

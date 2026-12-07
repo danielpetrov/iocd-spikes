@@ -15,7 +15,8 @@
     "price-ticker:server": "node spikes/price-ticker/server.js",
     "price-ticker:diag": "node spikes/price-ticker/diag.js",
     "price-ticker:viz": "node spikes/price-ticker/viz-export.js",
-    "price-ticker:chart": "node spikes/price-ticker/chart.js"
+    "price-ticker:chart": "node spikes/price-ticker/chart.js",
+    "price-ticker:compare": "node spikes/price-ticker/compare.js"
   },
   "dependencies": {
     "ws": "^8.17.0"

@@ -16,17 +16,18 @@
 "use strict";
 
 const fs = require("fs");
+const report = require("./report");
 const path = require("path");
 const { spawn } = require("child_process");
 
-const RESULTS = path.join(__dirname, "results");
+const RESULTS = report.RESULTS;
 const MAX_LABELS = 8; // the categorical palette has eight validated slots; a ninth label would need a generated hue
 
 function main() {
     const args = parseArgs(process.argv.slice(2));
     const out = path.resolve(args.out || path.join(RESULTS, "chart.html"));
 
-    const results = loadResults(args._);
+    const results = report.loadResults(args._, "[chart]");
     if (!results.length) {
         console.error("[chart] no results to chart - run the bench first (npm run price-ticker:bench -- --label <name>)");
         process.exit(1);
@@ -47,38 +48,6 @@ function main() {
 }
 
 // ---------------------------------------------------------------- input
-
-function loadResults(names) {
-    let files;
-    if (names.length) {
-        files = names.map((n) => {
-            const f = /\.json$/i.test(n) ? path.resolve(n) : path.join(RESULTS, `${n}.json`);
-            if (!fs.existsSync(f)) {
-                console.error(`[chart] no results file ${f}`);
-                process.exit(1);
-            }
-            return f;
-        });
-    } else {
-        files = fs.existsSync(RESULTS) ? fs.readdirSync(RESULTS).filter((f) => f.endsWith(".json")).map((f) => path.join(RESULTS, f)) : [];
-    }
-    const list = [];
-    for (const f of files) {
-        let r;
-        try {
-            r = JSON.parse(fs.readFileSync(f, "utf8"));
-        } catch (e) {
-            console.log(`[chart] skipping ${path.basename(f)}: ${e.message}`);
-            continue;
-        }
-        if (r && r.label && r.median && Array.isArray(r.runs)) {
-            list.push(r);
-        } else if (names.length) {
-            console.log(`[chart] skipping ${path.basename(f)}: not a bench results file`);
-        }
-    }
-    return names.length ? list : list.sort((a, b) => String(a.at).localeCompare(String(b.at)));
-}
 
 // What the page needs from one results file.
 function summarize(r) {

@@ -25,6 +25,7 @@
 //   --warmup <s>            seconds after all apps stream, before recording              default: 10
 //   --duration <s>          recording window (CPU is averaged over all of it)            default: 120
 //   --mem-at <s,s>          seconds into the window at which memory is snapshotted       default: 45,90
+//                           (each must be under --duration; the table shows the tree at each, the breakdown at the last)
 //   --profile               also record a CPU profile of the main process (results/<label>-run<i>-main.cpuprofile)
 //   --compare <file>        print the delta against an earlier results file
 //   --attach                measure an io.CD already running from start.js --inspect-port <inspect-port>; no start/quit
@@ -45,6 +46,7 @@ const http = require("http");
 const REPO = path.resolve(__dirname, "../..");
 const WebSocket = require(require.resolve("ws", { paths: [REPO] }));
 const { requireIocd, iocdEnv, describe } = require("../../lib/iocd");
+const { KEY_METRICS, printRun, printSummary, get, fmt } = require("./report");
 
 const args = parseArgs(process.argv.slice(2));
 const opt = {
@@ -600,84 +602,6 @@ function appendHistory(result) {
 
 // ---------------------------------------------------------------- reporting
 
-const KEY_METRICS = [
-    // [path, label, lowerIsBetter]
-    ["cpu.total", "CPU io.CD tree (% of 1 core)", true],
-    ["throughput.titleWritesPerSec", "Title writes / s, all apps (demand)", null],
-    ["throughput.titleEventsDeliveredPerSec", "Title events delivered / s, all apps", false],
-    ["throughput.deliveredShare", "Share of title writes delivered", false],
-    ["efficiency.cpuSecPer1kEvents", "CPU-s per 1,000 delivered title events", true],
-    ["throughput.priceMsgsPerSec", "Price messages received / s, all apps", false],
-    ["cpu.main", "CPU main", true],
-    ["cpu.gpu", "CPU GPU", true],
-    ["cpu.priceApps", "CPU price-app renderers", true],
-    ["cpu.webGroupFrames", "CPU web-group frames", true],
-    ["cpu.gateway", "CPU gateway", true],
-    ["machineCpuPct", "Machine CPU (% all cores)", true],
-    ["main.jsBusyPct", "Main JS busy % (profile runs only)", true],
-    ["cpu.utility", "CPU utility processes", true],
-    ["cpu.otherRenderers", "CPU other renderers", true],
-    ["machineBusyBeforePct", "Machine CPU before io.CD (noise)", null],
-    ["main.eldP99", "Main event-loop delay p99 ms", true],
-    ["main.eldMax", "Main event-loop delay max ms", true],
-    ["main.titleEventsPerSec", "page-title-updated / s (main)", null],
-    ["mem.s45.privateMB.total", "Memory @45s private MB (tree)", true],
-    ["mem.s90.privateMB.total", "Memory @90s private MB (tree)", true],
-    ["mem.s45.workingSetMB.total", "Memory @45s working set MB (tree)", true],
-    ["mem.s90.workingSetMB.total", "Memory @90s working set MB (tree)", true],
-    ["mem.s90.privateMB.main", "Memory @90s private MB main", true],
-    ["mem.s90.privateMB.gateway", "Memory @90s private MB gateway", true],
-    ["mem.s90.privateMB.webGroupFrames", "Memory @90s private MB web-group frames", true],
-    ["mem.s90.privateMB.priceApps", "Memory @90s private MB price apps", true],
-    ["mem.s90.processes", "Processes in io.CD tree @90s", null],
-    ["selected.priceLatP95", "Selected: price latency p95 ms", true],
-    ["selected.paintLatP95", "Selected: price->frame p95 ms", true],
-    ["selected.titleWritesPerAppSec", "Selected: title writes / app / s", false],
-    ["selected.titleFreshP50", "Selected: title freshness p50 ms", true],
-    ["selected.titleFreshP95", "Selected: title freshness p95 ms", true],
-    ["background.titleFreshP95", "Background: title freshness p95 ms", true],
-    ["selected.titleEchoLatP50", "Selected: title echo p50 ms", true],
-    ["selected.titleEchoLatP95", "Selected: title echo p95 ms", true],
-    ["selected.titleEchoRatio", "Selected: title echo ratio", false],
-    ["background.priceLatP95", "Background: price latency p95 ms", true],
-    ["background.titleWritesPerAppSec", "Background: title writes / app / s", null],
-    ["background.titleEchoLatP95", "Background: title echo p95 ms", true],
-    ["gateway.privGrowthMBPerMin", "Gateway private MB growth / min", true],
-    ["gateway.privPeakMB", "Gateway private MB peak", true],
-    ["launchMs", "Launch all apps ms", true]
-];
-
-function printRun(m) {
-    const rows = KEY_METRICS.map(([p, label]) => [label, fmt(get(m, p))]);
-    console.table(Object.fromEntries(rows));
-}
-
-function printSummary(result, baseline) {
-    console.log(`\n[bench] ${result.label} - median of ${result.runs.length} run(s)${baseline ? ` vs ${baseline.label}` : ""}`);
-    const table = {};
-    for (const [p, label, lowerIsBetter] of KEY_METRICS) {
-        const v = get(result.median, p);
-        const spread = result.runs.map((r) => get(r.metrics, p)).filter((x) => typeof x === "number");
-        const row = { value: fmt(v), runs: spread.map(fmt).join(" / "), spread: fmtSpread(get(result.spreadPct, p)) };
-        if (baseline) {
-            const b = get(baseline.median, p);
-            row.baseline = fmt(b);
-            if (typeof v === "number" && typeof b === "number" && b !== 0) {
-                const d = ((v - b) / Math.abs(b)) * 100;
-                const noise = Math.max(get(result.spreadPct, p) || 0, get(baseline.spreadPct || {}, p) || 0);
-                const verdict = Math.abs(d) <= noise ? " within noise" : lowerIsBetter === null ? "" : (lowerIsBetter ? d < 0 : d > 0) ? " better" : " worse";
-                row.delta = `${d > 0 ? "+" : ""}${d.toFixed(1)}%${verdict}`;
-            }
-        }
-        table[label] = row;
-    }
-    console.table(table);
-}
-
-function fmtSpread(s) {
-    return typeof s === "number" ? `±${(s / 2).toFixed(1)}%` : "-";
-}
-
 // (max - min) / |median| * 100 for every numeric leaf, across runs
 function spreadOf(list, median) {
     const out = {};
@@ -842,14 +766,6 @@ function medianOf(list) {
     };
     walk(list, out);
     return out;
-}
-
-function get(o, p) {
-    return p.split(".").reduce((a, k) => (a == null ? undefined : a[k]), o);
-}
-
-function fmt(v) {
-    return typeof v === "number" ? (Math.abs(v) >= 100 ? Math.round(v) : Math.round(v * 100) / 100) : v === undefined ? "-" : String(v);
 }
 
 function round2(v) {

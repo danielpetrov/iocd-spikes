@@ -82,7 +82,13 @@ io.CD build it measured. To compare another build:
 npm run price-ticker:bench -- --iocd <other io.CD> --label other --compare spikes/price-ticker/results/baseline.json
 ```
 
-To see the results as charts in the browser:
+To compare results you already have, without measuring again (the first is the baseline):
+
+```powershell
+npm run price-ticker:compare -- baseline other
+```
+
+The same comparison as charts in the browser:
 
 ```powershell
 npm run price-ticker:chart -- baseline other
